@@ -1,5 +1,19 @@
 "use client";
 
+if (typeof window !== "undefined") {
+  const originalWarn = console.warn;
+  console.warn = (...args) => {
+    if (typeof args[0] === "string" && (
+      args[0].includes("THREE.Clock:") || 
+      args[0].includes("THREE.WebGLProgram: Program Info Log:") ||
+      args[0].includes("warning X4122")
+    )) {
+      return; // Suppress these specific warnings
+    }
+    originalWarn(...args);
+  };
+}
+
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import SplitType from "split-type";
