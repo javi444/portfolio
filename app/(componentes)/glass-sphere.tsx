@@ -1,81 +1,124 @@
-"use client";
-
-import { useRef, useMemo } from "react";
-import { useFrame } from "@react-three/fiber";
-import { MeshTransmissionMaterial } from "@react-three/drei";
 import * as THREE from "three";
 import { createNoise3D } from "simplex-noise";
 
-export function GlassSphere() {
-  const meshRef = useRef<THREE.Mesh>(null);
-  
-  // Use simplex noise for smooth 3D displacement
-  const noise3D = useMemo(() => createNoise3D(), []);
+export function initGlassSphere(container: HTMLElement) {
+  // 1. Scene setup
+  const scene = new THREE.Scene();
+
+  // 2. Camera setup
+  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.z = 4;
+
+  // 3. Renderer setup
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  // 4. Lighting (Simulating a studio environment)
+  const ambientLight = new THREE.AmbientLight(0xffffff, 1.5);
+  scene.add(ambientLight);
+
+  const directionalLight = new THREE.DirectionalLight(0xffffff, 2);
+  directionalLight.position.set(10, 10, 10);
+  scene.add(directionalLight);
+
+  // Adding some colored point lights to simulate environment reflections
+  const light1 = new THREE.PointLight(0xffffff, 4, 20);
+  light1.position.set(0, 5, -9);
+  scene.add(light1);
+
+  const light2 = new THREE.PointLight(0xffffff, 2, 20);
+  light2.position.set(-5, 1, -1);
+  scene.add(light2);
+
+  const light3 = new THREE.PointLight(0xffffff, 2, 20);
+  light3.position.set(10, 1, 0);
+  scene.add(light3);
+
+  // 5. Mesh & Material
+  const geometry = new THREE.IcosahedronGeometry(1.2, 128);
+  geometry.computeVertexNormals();
 
   // Store original positions for calculating displacement
-  const geometry = useMemo(() => {
-    const geo = new THREE.IcosahedronGeometry(1.2, 128); // High detail for smooth deformation
-    geo.computeVertexNormals();
-    return geo;
-  }, []);
+  const originalPositions = geometry.attributes.position.clone();
 
-  const positions = useMemo(() => {
-    return geometry.attributes.position.clone();
-  }, [geometry]);
+  const material = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    metalness: 0.1,
+    roughness: 0.1,
+    transmission: 1, // Glass-like transparency
+    ior: 1.5,
+    thickness: 0.5,
+    clearcoat: 1,
+    clearcoatRoughness: 0.1,
+    transparent: true,
+    side: THREE.DoubleSide
+  });
 
-  useFrame((state) => {
-    if (!meshRef.current) return;
+  const sphere = new THREE.Mesh(geometry, material);
+  scene.add(sphere);
+
+  // 6. Animation setup
+  const noise3D = createNoise3D();
+  const clock = new THREE.Clock();
+  let animationFrameId: number;
+
+  const animate = () => {
+    animationFrameId = requestAnimationFrame(animate);
+
+    const time = clock.getElapsedTime();
 
     // Automatic rotation
-    meshRef.current.rotation.y += 0.005;
-    meshRef.current.rotation.x += 0.002;
+    sphere.rotation.y += 0.005;
+    sphere.rotation.x += 0.002;
 
-    const time = state.clock.getElapsedTime();
-    const positionAttribute = meshRef.current.geometry.attributes.position;
+    // Displacement
+    const positionAttribute = geometry.attributes.position;
     const vertex = new THREE.Vector3();
 
-    // CPU-based displacement for simplicity and compatibility with MeshTransmissionMaterial
     for (let i = 0; i < positionAttribute.count; i++) {
-      vertex.fromBufferAttribute(positions, i);
+      vertex.fromBufferAttribute(originalPositions, i);
 
-      // Calculate noise based on original position and time
       const noise = noise3D(
         vertex.x * 0.8 + time * 0.2,
         vertex.y * 0.8 + time * 0.3,
         vertex.z * 0.8 + time * 0.2
       );
 
-      // Displace along the normal (which is the same as normalized position for a sphere)
-      const displacement = 0.3 * noise; // Displacement strength
-      vertex.normalize().multiplyScalar(1.2 + displacement); // Base radius 1.2
+      const displacement = 0.3 * noise;
+      vertex.normalize().multiplyScalar(1.2 + displacement);
 
       positionAttribute.setXYZ(i, vertex.x, vertex.y, vertex.z);
     }
 
     positionAttribute.needsUpdate = true;
-    meshRef.current.geometry.computeVertexNormals();
-  });
+    geometry.computeVertexNormals();
 
-  return (
-    <mesh ref={meshRef} geometry={geometry}>
-      <MeshTransmissionMaterial
-        backside
-        samples={4}
-        thickness={0.5}
-        chromaticAberration={0.05}
-        anisotropy={0.1}
-        distortion={0.2}
-        distortionScale={0.5}
-        temporalDistortion={0.1}
-        ior={1.5}
-        color="#ffffff"
-        attenuationDistance={1}
-        attenuationColor="#ffffff"
-        transmission={1}
-        roughness={0.1}
-        clearcoat={1}
-        clearcoatRoughness={0.1}
-      />
-    </mesh>
-  );
+    renderer.render(scene, camera);
+  };
+
+  animate();
+
+  // 7. Resize handler
+  const handleResize = () => {
+    if (!container) return;
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  };
+
+  window.addEventListener("resize", handleResize);
+
+  // 8. Cleanup function
+  return () => {
+    window.removeEventListener("resize", handleResize);
+    cancelAnimationFrame(animationFrameId);
+    if (container.contains(renderer.domElement)) {
+      container.removeChild(renderer.domElement);
+    }
+    geometry.dispose();
+    material.dispose();
+    renderer.dispose();
+  };
 }

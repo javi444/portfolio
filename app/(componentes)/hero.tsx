@@ -17,24 +17,21 @@ if (typeof window !== "undefined") {
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import SplitType from "split-type";
-import { Canvas } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
-import { GlassSphere } from "./glass-sphere";
+import { initGlassSphere } from "./glass-sphere";
 
 export default function Hero() {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // 1. Initialize GSAP text animations
     if (!titleRef.current || !textRef.current) return;
 
-    // Split the text into characters
     const splitTitle = new SplitType(titleRef.current, { types: "chars" });
     const chars = splitTitle.chars;
 
-    // Create GSAP context for easy cleanup
     let ctx = gsap.context(() => {
-      // Animate characters (SplitText alternative)
       gsap.fromTo(
         chars,
         {
@@ -53,7 +50,6 @@ export default function Hero() {
         }
       );
 
-      // Animate description
       gsap.fromTo(
         textRef.current,
         {
@@ -70,31 +66,26 @@ export default function Hero() {
       );
     });
 
+    // 2. Initialize Vanilla Three.js Scene
+    let cleanupThreeJs: (() => void) | undefined;
+    if (canvasContainerRef.current) {
+      cleanupThreeJs = initGlassSphere(canvasContainerRef.current);
+    }
+
     return () => {
-      ctx.revert(); // Cleanup GSAP animations
-      splitTitle.revert(); // Cleanup SplitType DOM changes
+      ctx.revert(); 
+      splitTitle.revert();
+      if (cleanupThreeJs) cleanupThreeJs();
     };
   }, []);
 
   return (
     <section className="relative w-full h-screen bg-black overflow-hidden flex items-center">
       {/* 3D Background Container - Positioned on the right */}
-      <div className="absolute right-0 top-0 w-full md:w-1/2 h-full z-0 pointer-events-none">
-        <Canvas camera={{ position: [0, 0, 4], fov: 45 }}>
-          <ambientLight intensity={1.5} />
-          <directionalLight position={[10, 10, 10]} intensity={2} />
-          {/* Procedural Environment to avoid external HDR fetch errors and give a premium studio reflection */}
-          <Environment resolution={256}>
-            <group rotation={[-Math.PI / 2, 0, 0]}>
-              <Lightformer intensity={4} rotation-x={Math.PI / 2} position={[0, 5, -9]} scale={[10, 10, 1]} />
-              <Lightformer intensity={2} rotation-y={Math.PI / 2} position={[-5, 1, -1]} scale={[10, 2, 1]} />
-              <Lightformer intensity={2} rotation-y={-Math.PI / 2} position={[10, 1, 0]} scale={[20, 2, 1]} />
-              <Lightformer type="ring" intensity={2} rotation-y={Math.PI / 2} position={[-0.1, -1, -5]} scale={10} />
-            </group>
-          </Environment>
-          <GlassSphere />
-        </Canvas>
-      </div>
+      <div 
+        ref={canvasContainerRef}
+        className="absolute right-0 top-0 w-full md:w-1/2 h-full z-0 pointer-events-none"
+      />
 
       {/* Foreground Content */}
       <div className="container mx-auto px-6 relative z-10 w-full pointer-events-none">
