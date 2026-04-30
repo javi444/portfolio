@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-export function initGlassSphere(container: HTMLElement) {
+export function initGlassSphere(container: HTMLElement, options?: { onLoad?: () => void }) {
   // 1. Scene setup
   const scene = new THREE.Scene();
 
@@ -169,6 +169,8 @@ export function initGlassSphere(container: HTMLElement) {
   const clock = new THREE.Clock();
   let animationFrameId: number;
 
+  let hasLoaded = false;
+
   const animate = () => {
     animationFrameId = requestAnimationFrame(animate);
 
@@ -182,6 +184,13 @@ export function initGlassSphere(container: HTMLElement) {
     sphere.rotation.x += 0.002;
 
     renderer.render(scene, camera);
+
+    if (!hasLoaded) {
+      hasLoaded = true;
+      if (options?.onLoad) {
+        options.onLoad();
+      }
+    }
   };
 
   animate();

@@ -14,25 +14,48 @@ if (typeof window !== "undefined") {
   };
 }
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import SplitType from "split-type";
 import { initGlassSphere } from "./glass-sphere";
+import LoadingScreen from "./loading-screen";
 
 export default function Hero() {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
+  const [isModelLoaded, setIsModelLoaded] = useState(false);
+  const [isLoadingScreenDone, setIsLoadingScreenDone] = useState(false);
+
+  // 1. Initialize Vanilla Three.js Scene
   useEffect(() => {
-    // 1. Initialize GSAP text animations
+    let cleanupThreeJs: (() => void) | undefined;
+    if (canvasContainerRef.current) {
+      cleanupThreeJs = initGlassSphere(canvasContainerRef.current, {
+        onLoad: () => setIsModelLoaded(true)
+      });
+    }
+
+    return () => {
+      if (cleanupThreeJs) cleanupThreeJs();
+    };
+  }, []);
+
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
+
+  // 2. Initialize GSAP text animations IMMEDIATELY but pause them
+  useEffect(() => {
     if (!titleRef.current || !textRef.current) return;
 
     const splitTitle = new SplitType(titleRef.current, { types: "chars" });
     const chars = splitTitle.chars;
 
     let ctx = gsap.context(() => {
-      gsap.fromTo(
+      const tl = gsap.timeline({ paused: true });
+      tlRef.current = tl;
+
+      tl.fromTo(
         chars,
         {
           y: 100,
@@ -47,10 +70,11 @@ export default function Hero() {
           duration: 1.2,
           ease: "power4.out",
           transformOrigin: "bottom center",
-        }
+        },
+        0 // Start at 0 seconds
       );
 
-      gsap.fromTo(
+      tl.fromTo(
         textRef.current,
         {
           x: 50,
@@ -60,51 +84,57 @@ export default function Hero() {
           x: 0,
           opacity: 1,
           duration: 1,
-          delay: 0.8,
           ease: "power3.out",
-        }
+        },
+        0.8 // Start at 0.8 seconds
       );
     });
-
-    // 2. Initialize Vanilla Three.js Scene
-    let cleanupThreeJs: (() => void) | undefined;
-    if (canvasContainerRef.current) {
-      cleanupThreeJs = initGlassSphere(canvasContainerRef.current);
-    }
 
     return () => {
       ctx.revert(); 
       splitTitle.revert();
-      if (cleanupThreeJs) cleanupThreeJs();
     };
   }, []);
 
+  // 3. Play animations when loading screen is completely finished
+  useEffect(() => {
+    if (isLoadingScreenDone && tlRef.current) {
+      tlRef.current.play();
+    }
+  }, [isLoadingScreenDone]);
+
   return (
     <section className="relative w-full h-screen bg-black overflow-hidden flex items-center">
-      {/* 3D Background Container - Positioned on the right */}
-      <div 
-        ref={canvasContainerRef}
-        className="absolute right-0 top-0 w-full md:w-1/2 h-full z-0 pointer-events-none"
-      />
+      <div style={{ display: isLoadingScreenDone ? 'none' : 'block' }}>
+        <LoadingScreen 
+          isModelLoaded={isModelLoaded} 
+          onFinish={() => setIsLoadingScreenDone(true)} 
+        />
+      </div>
+        {/* 3D Background Container - Positioned on the right */}
+        <div 
+          ref={canvasContainerRef}
+          className="absolute right-0 top-0 w-full md:w-1/2 h-full z-0 pointer-events-none"
+        />
 
-      {/* Foreground Content */}
-      <div className="container mx-auto px-6 relative z-10 w-full pointer-events-none">
-        <div className="flex flex-col md:flex-row items-center w-full">
-          {/* Left Side: Title and Description */}
-          <div className="w-full md:w-1/2 text-left pointer-events-auto" style={{ perspective: "1000px" }}>
-            <h1 
-              ref={titleRef} 
-              className="text-6xl md:text-8xl font-bold text-white tracking-tighter"
-              style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 0% 100%)" }}
-            >
-              Creative<br />Developer
-            </h1>
-            <p ref={textRef} className="mt-8 text-zinc-400 text-lg md:text-xl font-light leading-relaxed max-w-md">
-              Crafting immersive digital experiences through elegant code, modern design, and cutting-edge web technologies.
-            </p>
+        {/* Foreground Content */}
+        <div className="container mx-auto px-6 relative z-10 w-full pointer-events-none">
+          <div className="flex flex-col md:flex-row items-center w-full">
+            {/* Left Side: Title and Description */}
+            <div className="w-full md:w-1/2 text-left pointer-events-auto" style={{ perspective: "1000px" }}>
+              <h1 
+                ref={titleRef} 
+                className="text-6xl md:text-8xl font-bold text-white tracking-tighter"
+                style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 0% 100%)" }}
+              >
+                Creative<br />Developer
+              </h1>
+              <p ref={textRef} className="mt-8 text-zinc-400 text-lg md:text-xl font-light leading-relaxed max-w-md">
+                Crafting immersive digital experiences through elegant code, modern design, and cutting-edge web technologies.
+              </p>
+            </div>
           </div>
         </div>
-      </div>
     </section>
   );
 }
