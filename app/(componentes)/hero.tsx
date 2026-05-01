@@ -58,18 +58,28 @@ export default function Hero() {
       tl.fromTo(
         chars,
         {
-          y: 100,
+          yPercent: 120,
           opacity: 0,
           rotateX: -90,
+          rotateY: 10,
+          scale: 0.9,
+          filter: "blur(10px)",
         },
         {
-          y: 0,
+          yPercent: 0,
           opacity: 1,
           rotateX: 0,
-          stagger: 0.05,
-          duration: 1.2,
-          ease: "power4.out",
-          transformOrigin: "bottom center",
+          rotateY: 0,
+          scale: 1,
+          filter: "blur(0px)",
+          stagger: {
+            amount: 0.8,
+            from: "start",
+            ease: "power2.out"
+          },
+          duration: 1.6,
+          ease: "expo.out",
+          transformOrigin: "bottom center -50",
         },
         0 // Start at 0 seconds
       );
@@ -77,16 +87,18 @@ export default function Hero() {
       tl.fromTo(
         textRef.current,
         {
-          x: 50,
+          x: 40,
           opacity: 0,
+          filter: "blur(8px)",
         },
         {
           x: 0,
           opacity: 1,
-          duration: 1,
+          filter: "blur(0px)",
+          duration: 1.5,
           ease: "power3.out",
         },
-        0.8 // Start at 0.8 seconds
+        0.6 // Start at 0.6 seconds (overlap)
       );
     });
 
